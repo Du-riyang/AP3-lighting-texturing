@@ -45,7 +45,7 @@
 | 课程作业  | AP3・光照与纹理场景（对应教材 Ch6–Ch8）                                     |
 | 技术栈   | 原生 HTML/CSS/JavaScript + WebGL 2.0（Three.js 0.170 作为渲染与场景管理库） |
 | 着色器   | 顶点 / 片元着色器手写 Phong 模型（`THREE.ShaderMaterial`）                 |
-| 运行方式  | 纯静态页面，无构建步骤，任意静态服务器即可运行                                       |
+| 运行方式  | 纯静态页面，无构建步骤；本地用静态服务器，公网托管于 GitHub Pages                        |
 | 单文件实现 | `index.html`（约 1460 行，含样式、着色器、场景、面板、交互）                        |
 
 功能一览：
@@ -72,80 +72,26 @@
 
 ## 2. 运行方法
 
-### 2.1 本地运行（推荐）
+### 2.1 运行环境
 
-由于页面使用 ES Module 与 `importmap`，**不能直接双击&#x20;**`index.html`（`file://` 协议下模块加载会被浏览器的 CORS 策略拦截），需要通过静态服务器访问。
+- 开发工具：Visual Studio Code
+- 开发语言：JavaScript（ES Module，无构建步骤）
+- 3D 图形库：Three.js（版本 0.170.0）
+- 浏览器：支持 WebGL 2.0 的现代浏览器（Chrome / Edge / Firefox / Safari 15+）
+- 运行方式：本地静态服务器；公网访问采用 GitHub Pages
 
-任选一种方式，在 `index.html` 所在目录打开终端：
+### 2.2 运行步骤
 
+1. 使用 VS Code 打开项目文件夹。
+2. 启动 Live Server 或其他本地静态服务器（也可在目录内执行 `python -m http.server 8000`）。
+3. 在浏览器中打开服务器提供的地址。
+4. 等待场景初始化完成，即可看到室内三维场景。
 
+页面通过 CDN 加载 Three.js 与 OrbitControls 模块，运行时需要网络连接；因为使用 ES Module，不能直接双击 `index.html`，需经静态服务器访问。
 
-```
-# 方式一：Python
-python -m http.server 8000
+### 2.3 在线访问（GitHub Pages）
 
-# 方式二：Node.js
-npx serve -l 8000
-
-# 方式三：VS Code 插件 Live Server，右键 index.html → Open with Live Server
-```
-
-然后浏览器访问 [http://localhost:8000/](http://localhost:8000/)。
-
-### 2.2 部署到公网（GitHub Pages，提交用）
-
-作业要求提交一个**能直接从公网打开的 URL**。本项目是纯静态页面，没有构建步骤，用 GitHub Pages 托管最省事：
-
-
-
-1. 在 GitHub 新建一个仓库（例如 `ap3-lighting-texturing`），**不要**勾选自动生成 README / .gitignore；
-
-2. 在 `index.html` 所在目录打开终端，把代码推上去：
-
-
-
-```
-git init
-git add index.html README.md screenshots assets
-git commit -m "AP3: lighting and texturing scene"
-git branch -M main
-git remote add origin https://github.com/<用户名>/ap3-lighting-texturing.git
-git push -u origin main
-```
-
-3. 打开仓库 **Settings → Pages**，`Source` 选 `Deploy from a branch`，分支选 `main`、目录选 `/ (root)`，保存；
-
-4. 等 1–2 分钟（首次发布需要构建），访问 `https://<用户名>.github.io/ap3-lighting-texturing/` 就是可运行地址，把它写进提交说明。
-
-
-
-几个容易踩的点：
-
-
-
-* 仓库得是 **Public**（私有仓库需要 GitHub Pro 才能开 Pages）；
-
-* 入口文件必须叫 `index.html` 且位于仓库根目录，否则访问根路径会 404；
-
-* 路径大小写敏感：`screenshots/`、`assets/` 一旦改名，README 里的图片就会失效；
-
-* 上面的 `git add` 只添加交付所需文件，`_backup/` 这类本地备份不会被推上去；
-
-* 除 GitHub Pages 之外，Vercel / Netlify / 校园主页 / 任意对象存储都可以直接把整个目录当作静态站点根目录托管。
-
-### 2.3 打包 zip（与 URL 一起提交）
-
-把 `index.html`、`README.md`、`screenshots/`、`assets/` 四项打成 zip 即可，`_backup/` 是本地改稿备份，不要打进压缩包。
-
-### 2.4 依赖与浏览器
-
-
-
-* Three.js 0.170 通过 jsDelivr CDN 以 `importmap` 引入（`three` 与 `three/addons/`），**首次打开需要联网**；
-
-* 需要支持 WebGL 2.0 的现代浏览器（Chrome / Edge / Firefox / Safari 15+）；
-
-* 其余纹理、环境贴图全部在运行时用 Canvas 程序化生成，不依赖外部图片文件。
+将整个项目目录上传至 GitHub 仓库，在 `Settings → Pages` 中选择 `main` 分支的 `/ (root)` 目录发布，即可通过 `https://<用户名>.github.io/<仓库名>/` 访问。
 
 
 
