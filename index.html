@@ -1,0 +1,1457 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AP3 - Lighting & Texturing Scene</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            overflow: hidden;
+            background: #171b28;
+            font-family: Arial, sans-serif;
+        }
+
+        #scene {
+            width: 100vw;
+            height: 100vh;
+            display: block;
+        }
+
+        #info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            background: rgba(20, 25, 40, 0.85);
+            padding: 18px 22px;
+            border-radius: 12px;
+            line-height: 1.8;
+            pointer-events: none;
+        }
+
+        #info h2 {
+            font-size: 19px;
+            margin-bottom: 5px;
+            color: #f2c98b;
+        }
+
+        #info p {
+            font-size: 12px;
+            color: #cbd1df;
+        }
+
+        #hint {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: white;
+            background: rgba(20, 25, 40, 0.8);
+            padding: 10px 18px;
+            border-radius: 20px;
+            font-size: 13px;
+            pointer-events: none;
+        }
+
+#lightingPanel {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    width: 245px;
+    padding: 18px;
+    border-radius: 12px;
+    background: rgba(20, 25, 40, 0.94);
+    color: white;
+    z-index: 10;
+    font-size: 13px;
+}
+
+#lightingPanel h3 {
+    color: #f2c98b;
+    margin-bottom: 15px;
+}
+
+#lightingPanel label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 12px 0;
+    gap: 8px;
+}
+
+#lightingPanel input[type="range"] {
+    width: 88px;
+}
+
+#lightingPanel input[type="color"] {
+    width: 45px;
+    height: 25px;
+    border: none;
+}
+
+#lightingPanel hr {
+    border: 0;
+    border-top: 1px solid #555;
+    margin: 14px 0;
+}
+
+#lightingPanel {
+    max-height: calc(100vh - 40px);
+    overflow-y: auto;
+}
+
+#editTarget {
+    margin: -2px 0 14px;
+    font-size: 11.5px;
+    color: #8fd0ff;
+}
+
+#lightingPanel h4 {
+    margin: 0 0 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #f2c98b;
+    opacity: 0.92;
+}
+
+#lightingPanel b {
+    min-width: 38px;
+    text-align: right;
+    font-size: 11px;
+    font-weight: 500;
+    color: #f2c98b;
+}
+
+#lightingPanel select {
+    width: 88px;
+    padding: 2px 4px;
+    border: 1px solid #4a5162;
+    border-radius: 4px;
+    background: #262b38;
+    color: #ffffff;
+    font-size: 12px;
+}
+
+    </style>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        }
+    }
+    </script>
+</head>
+
+<body>
+
+<div id="info">
+    <h2>AP3 · Lighting & Texturing</h2>
+    <p>3D Interior Scene</p>
+    <p>WebGL 2.0 / Three.js</p>
+    <p>Lighting & Materials</p>
+    <p>FBO Shadow Mapping · Two-pass Rendering</p>
+</div>
+
+<div id="hint">
+    鼠标左键：旋转场景 | 滚轮：缩放 | 右键：平移
+</div>
+
+
+<div id="lightingPanel">
+    <h3>Phong Lighting Control</h3>
+
+    <p id="editTarget">编辑对象：全部物体</p>
+
+    <label>
+        <input type="checkbox" id="ambientToggle" checked>
+        Ambient 环境光
+    </label>
+
+    <label>
+        <input type="checkbox" id="diffuseToggle" checked>
+        Diffuse 漫反射
+    </label>
+
+    <label>
+        <input type="checkbox" id="specularToggle" checked>
+        Specular 镜面反射
+    </label>
+
+    <hr>
+
+    <label>环境光强度
+        <input type="range" id="ambientStrength"
+               min="0" max="2" step="0.05" value="0.4">
+    </label>
+
+    <label>漫反射颜色
+        <input type="color" id="diffuseColor" value="#ffffff">
+    </label>
+
+    <label>镜面强度
+        <input type="range" id="specularStrength"
+               min="0" max="2" step="0.05" value="0.8">
+    </label>
+
+    <label>高光指数
+        <input type="range" id="shininess"
+               min="2" max="128" step="1" value="32">
+    </label>
+
+    <hr>
+
+    <h4>Shadow Map 阴影</h4>
+
+    <label>
+        <input type="checkbox" id="shadowToggle" checked>
+        阴影开关
+    </label>
+
+    <label>阴影分辨率
+        <select id="shadowSize">
+            <option value="512">512</option>
+            <option value="1024" selected>1024</option>
+            <option value="2048">2048</option>
+        </select>
+    </label>
+
+    <label>阴影范围
+        <input type="range" id="shadowRange"
+               min="4" max="20" step="1" value="10">
+        <b id="shadowRangeVal">10</b>
+    </label>
+
+    <label>深度偏移
+        <input type="range" id="shadowBias"
+               min="0" max="0.02" step="0.0005" value="0.0035">
+        <b id="shadowBiasVal">0.0035</b>
+    </label>
+</div>
+
+<div id="pickingPanel" style="
+    position: absolute;
+    left: 20px;
+    bottom: 78px;
+    z-index: 10;
+    width: 245px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: rgba(20,25,40,0.92);
+    color: white;
+    font-size: 13px;
+    line-height: 1.7;
+">
+    <h3 style="color:#f2c98b; margin:0 0 8px;">
+        Picking 物体拾取
+    </h3>
+
+    <p id="selectedObject">
+        当前选中：未选择
+    </p>
+
+    <p style="color:#cbd1df;">
+        点击场景中的物体进行选择和高亮
+    </p>
+
+    <div style="display:flex; gap:8px;">
+        <button id="warmMaterial"
+            style="flex:1;padding:7px;cursor:pointer;">
+            暖色材质
+        </button>
+
+        <button id="coolMaterial"
+            style="flex:1;padding:7px;cursor:pointer;">
+            冷色材质
+        </button>
+    </div>
+</div>
+
+<canvas id="scene"></canvas>
+<script type="module">
+
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ======================================
+// 1. 创建场景
+// ======================================
+
+const scene = new THREE.Scene();
+
+scene.background = new THREE.Color(0x252b3b);
+
+// ======================================
+// 2. 创建相机
+// ======================================
+
+const camera = new THREE.PerspectiveCamera(
+    45,
+    window.innerWidth / window.innerHeight,
+    0.1,
+    100
+);
+
+camera.position.set(8, 6, 10);
+
+// ======================================
+// 3. 创建渲染器
+// ======================================
+
+const canvas = document.getElementById('scene');
+
+const renderer = new THREE.WebGLRenderer({
+    canvas: canvas,
+    antialias: true
+});
+
+renderer.setSize(window.innerWidth, window.innerHeight);
+
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+// ======================================
+// 4. 鼠标控制
+// ======================================
+
+const controls = new OrbitControls(camera, renderer.domElement);
+
+controls.target.set(0, 1.2, 0);
+controls.enableDamping = true;
+
+// ======================================
+// 5. 光源系统
+// ======================================
+
+// 环境光
+const ambientLight = new THREE.AmbientLight(
+    0xffffff,
+    1.0
+);
+
+scene.add(ambientLight);
+
+// 方向光
+const directionalLight = new THREE.DirectionalLight(
+    0xffe0b0,
+    3.0
+);
+
+directionalLight.position.set(5, 9, 5);
+
+directionalLight.castShadow = true;
+
+directionalLight.shadow.mapSize.set(2048, 2048);
+
+directionalLight.shadow.camera.left = -10;
+directionalLight.shadow.camera.right = 10;
+directionalLight.shadow.camera.top = 10;
+directionalLight.shadow.camera.bottom = -10;
+
+scene.add(directionalLight);
+
+// ======================================
+// AP3: FBO Shadow Mapping (Two-pass)
+// ======================================
+// 第一遍：从光源视角把场景深度写入带 DepthTexture 的 FBO。
+// 第二遍：主着色器读取深度纹理，判断当前片元是否处于阴影中。
+// 分辨率 / 正交范围 / 深度偏移都通过右侧面板实时调节。
+const shadowSettings = {
+    size: 1024,
+    range: 10,
+    bias: 0.0035
+};
+
+function createShadowTarget(size) {
+    const target = new THREE.WebGLRenderTarget(
+        size,
+        size,
+        {
+            minFilter: THREE.NearestFilter,
+            magFilter: THREE.NearestFilter,
+            format: THREE.RGBAFormat
+        }
+    );
+
+    target.depthTexture = new THREE.DepthTexture(
+        size,
+        size,
+        THREE.UnsignedIntType
+    );
+    target.depthTexture.format = THREE.DepthFormat;
+    target.depthTexture.type = THREE.UnsignedIntType;
+
+    return target;
+}
+
+let shadowTarget = createShadowTarget(shadowSettings.size);
+
+const shadowDepthMaterial = new THREE.MeshDepthMaterial();
+shadowDepthMaterial.depthPacking = THREE.BasicDepthPacking;
+
+const shadowCamera = new THREE.OrthographicCamera(
+    -10, 10, 10, -10, 0.1, 40
+);
+shadowCamera.position.copy(directionalLight.position);
+shadowCamera.lookAt(0, 1, 0);
+shadowCamera.updateMatrixWorld();
+
+// 面板「阴影范围」：改变正交相机的半边长，范围越小阴影越清晰但覆盖越窄。
+function setShadowRange(range) {
+    shadowSettings.range = range;
+
+    shadowCamera.left = -range;
+    shadowCamera.right = range;
+    shadowCamera.top = range;
+    shadowCamera.bottom = -range;
+    shadowCamera.updateProjectionMatrix();
+}
+
+// 面板「阴影分辨率」：换一张新的 FBO 深度纹理，并同步到所有材质。
+function setShadowMapSize(size) {
+    shadowSettings.size = size;
+
+    const oldTarget = shadowTarget;
+
+    shadowTarget = createShadowTarget(size);
+
+    phongMaterials.forEach(material => {
+        material.uniforms.uShadowMap.value = shadowTarget.depthTexture;
+    });
+
+    oldTarget.dispose();
+    if (oldTarget.depthTexture) {
+        oldTarget.depthTexture.dispose();
+    }
+}
+
+const shadowBiasMatrix = new THREE.Matrix4().set(
+    0.5, 0,   0,   0.5,
+    0,   0.5, 0,   0.5,
+    0,   0,   0.5, 0.5,
+    0,   0,   0,   1
+);
+
+const shadowMatrix = new THREE.Matrix4();
+
+function updateShadowMap() {
+    const previousTarget = renderer.getRenderTarget();
+    const previousOverride = scene.overrideMaterial;
+
+    scene.overrideMaterial = shadowDepthMaterial;
+    renderer.setRenderTarget(shadowTarget);
+    renderer.clear();
+    renderer.render(scene, shadowCamera);
+
+    scene.overrideMaterial = previousOverride;
+    renderer.setRenderTarget(previousTarget);
+
+    shadowMatrix
+        .copy(shadowBiasMatrix)
+        .multiply(shadowCamera.projectionMatrix)
+        .multiply(shadowCamera.matrixWorldInverse);
+}
+
+// 点光源
+const pointLight = new THREE.PointLight(
+    0xffb76b,
+    25,
+    12
+);
+
+pointLight.position.set(0, 3.5, 0);
+
+pointLight.castShadow = true;
+
+scene.add(pointLight);
+
+// ======================================
+// AP3: Procedural Wood Texture (CanvasTexture)
+// ======================================
+// 使用 Canvas 生成木纹位图，再作为 WebGL 纹理供片元着色器采样。
+function createWoodTexture() {
+    const woodCanvas = document.createElement('canvas');
+    woodCanvas.width = 512;
+    woodCanvas.height = 512;
+
+    const ctx = woodCanvas.getContext('2d');
+    const image = ctx.createImageData(512, 512);
+
+    // 用连续的波纹和少量细节生成自然木纹，避免每次刷新完全随机。
+    for (let y = 0; y < 512; y++) {
+        for (let x = 0; x < 512; x++) {
+            const wave = Math.sin(y * 0.105 + Math.sin(x * 0.018) * 2.2) * 10;
+            const fine = Math.sin(y * 0.42 + x * 0.012) * 4;
+            const knot = Math.exp(-(((x - 350) / 42) ** 2 + ((y - 245) / 20) ** 2)) * 24;
+            const grain = wave + fine - knot;
+            const i = (y * 512 + x) * 4;
+            image.data[i] = Math.max(0, Math.min(255, 151 + grain));
+            image.data[i + 1] = Math.max(0, Math.min(255, 105 + grain * 0.78));
+            image.data[i + 2] = Math.max(0, Math.min(255, 67 + grain * 0.55));
+            image.data[i + 3] = 255;
+        }
+    }
+
+    ctx.putImageData(image, 0, 0);
+    const texture = new THREE.CanvasTexture(woodCanvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(2, 1);
+    texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    return texture;
+}
+
+const woodTexture = createWoodTexture();
+
+// ======================================
+// AP3: Custom Phong Shader
+// ======================================
+
+// ======================================
+// AP3: Procedural Cubemap Environment
+// ======================================
+
+function createEnvironmentFace(baseColor, glowColor, direction) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+
+    const gradient = ctx.createLinearGradient(0, 0, 0, 256);
+    gradient.addColorStop(0, glowColor);
+    gradient.addColorStop(1, baseColor);
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 256, 256);
+
+    // A simple bright window-like area gives the sphere something to reflect.
+    ctx.fillStyle = 'rgba(255, 235, 195, 0.72)';
+    if (direction === 'px' || direction === 'nx') {
+        ctx.fillRect(72, 55, 112, 105);
+    } else if (direction === 'py') {
+        ctx.fillRect(45, 85, 166, 70);
+    } else {
+        ctx.fillRect(88, 45, 80, 125);
+    }
+
+    ctx.fillStyle = 'rgba(70, 85, 105, 0.28)';
+    ctx.fillRect(0, 190, 256, 66);
+
+    return canvas;
+}
+
+function createRoomCubemap() {
+    const faces = [
+        createEnvironmentFace('#78634f', '#e8c99a', 'px'), // +X
+        createEnvironmentFace('#78634f', '#d8b98d', 'nx'), // -X
+        createEnvironmentFace('#9b8064', '#f5dfb5', 'py'), // +Y
+        createEnvironmentFace('#5c6675', '#a9b5c5', 'ny'), // -Y
+        createEnvironmentFace('#77614e', '#f0d4a8', 'pz'), // +Z
+        createEnvironmentFace('#6a7180', '#d7c5a5', 'nz')  // -Z
+    ];
+
+    const cubeTexture = new THREE.CubeTexture(faces);
+    cubeTexture.colorSpace = THREE.SRGBColorSpace;
+    cubeTexture.needsUpdate = true;
+    return cubeTexture;
+}
+
+const roomCubemap = createRoomCubemap();
+
+
+const phongVertexShader = `
+    varying vec3 vWorldPosition;
+    varying vec3 vNormal;
+    varying vec2 vUv;
+    varying vec4 vShadowCoord;
+    uniform mat4 uShadowMatrix;
+
+    void main() {
+        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+
+        vWorldPosition = worldPosition.xyz;
+        vUv = uv;
+
+        vNormal = normalize(
+            mat3(transpose(inverse(modelMatrix))) * normal
+        );
+        vShadowCoord = uShadowMatrix * worldPosition;
+
+        gl_Position = projectionMatrix *
+                      viewMatrix *
+                      worldPosition;
+    }
+`;
+
+const phongFragmentShader = `
+    uniform vec3 uColor;
+    uniform vec3 uDiffuseColor;
+    uniform sampler2D uTexture;
+    uniform float uUseTexture;
+    uniform samplerCube uEnvMap;
+    uniform float uUseEnvMap;
+    uniform sampler2D uShadowMap;
+    uniform float uShadowEnabled;
+    uniform float uShadowBias;
+
+    uniform vec3 uCameraPosition;
+
+    uniform vec3 uDirLightDirection;
+    uniform vec3 uDirLightColor;
+
+    uniform vec3 uPointLightPosition;
+    uniform vec3 uPointLightColor;
+
+    uniform float uAmbientStrength;
+    uniform float uSpecularStrength;
+    uniform float uShininess;
+
+    uniform float uAmbientEnabled;
+    uniform float uDiffuseEnabled;
+    uniform float uSpecularEnabled;
+
+    varying vec3 vWorldPosition;
+    varying vec3 vNormal;
+    varying vec2 vUv;
+    varying vec4 vShadowCoord;
+
+    float getShadowFactor() {
+        if (uShadowEnabled < 0.5) {
+            return 1.0;
+        }
+
+        vec3 shadowCoord = vShadowCoord.xyz / vShadowCoord.w;
+        if (shadowCoord.x < 0.0 || shadowCoord.x > 1.0 ||
+            shadowCoord.y < 0.0 || shadowCoord.y > 1.0 ||
+            shadowCoord.z < 0.0 || shadowCoord.z > 1.0) {
+            return 1.0;
+        }
+
+        float closestDepth = texture2D(uShadowMap, shadowCoord.xy).r;
+        float currentDepth = shadowCoord.z;
+        float bias = uShadowBias;
+        return (currentDepth - bias > closestDepth) ? 0.42 : 1.0;
+    }
+
+    void main() {
+
+        vec3 N = normalize(vNormal);
+
+        vec3 V = normalize(
+            uCameraPosition - vWorldPosition
+        );
+
+        // 1. Ambient: 环境光
+        vec3 ambient = vec3(0.0);
+
+        if (uAmbientEnabled > 0.5) {
+            ambient = uColor * uAmbientStrength;
+        }
+
+        // 2. Directional Diffuse: 方向光漫反射
+        vec3 L1 = normalize(uDirLightDirection);
+
+        float diff1 = max(dot(N, L1), 0.0);
+
+        vec3 diffuse1 =
+            uDiffuseColor *
+            uDirLightColor *
+            diff1;
+
+        // 3. Point Light Diffuse: 点光源漫反射
+        vec3 lightVector =
+            uPointLightPosition - vWorldPosition;
+
+        float distanceToLight = length(lightVector);
+
+        vec3 L2 = normalize(lightVector);
+
+        float diff2 = max(dot(N, L2), 0.0);
+
+        float attenuation =
+            1.0 / (1.0 + 0.09 * distanceToLight
+                       + 0.032 * distanceToLight * distanceToLight);
+
+        vec3 diffuse2 =
+            uDiffuseColor *
+            uPointLightColor *
+            diff2 *
+            attenuation * 2.0;
+
+        vec3 diffuse = vec3(0.0);
+
+        if (uDiffuseEnabled > 0.5) {
+            diffuse = (diffuse1 + diffuse2) * uColor;
+        }
+
+        // 4. Specular: 镜面反射
+        vec3 specular = vec3(0.0);
+
+        if (uSpecularEnabled > 0.5) {
+
+            vec3 R1 = reflect(-L1, N);
+
+            float spec1 = pow(
+                max(dot(V, R1), 0.0),
+                uShininess
+            );
+
+            vec3 R2 = reflect(-L2, N);
+
+            float spec2 = pow(
+                max(dot(V, R2), 0.0),
+                uShininess
+            );
+
+            specular =
+                vec3(uSpecularStrength) *
+                (spec1 * uDirLightColor +
+                 spec2 * uPointLightColor * attenuation);
+        }
+
+        float shadowFactor = getShadowFactor();
+        vec3 result = ambient + (diffuse + specular) * shadowFactor;
+
+        // UV -> texture2D -> fragment color：仅对指定物体启用木纹。
+        vec3 sampledTexture = texture2D(uTexture, vUv).rgb;
+        result *= mix(vec3(1.0), sampledTexture, uUseTexture);
+
+        // Cubemap environment reflection: enabled only on the metallic sphere.
+        vec3 reflectionDirection = reflect(-V, N);
+        vec3 environmentColor = textureCube(uEnvMap, reflectionDirection).rgb;
+        result = mix(result, environmentColor, uUseEnvMap * 0.82);
+
+        gl_FragColor = vec4(result, 1.0);
+
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+    }
+`;
+
+const phongMaterials = [];
+
+function createPhongMaterial(color) {
+
+    const material = new THREE.ShaderMaterial({
+
+        uniforms: {
+
+            uColor: {
+                value: color.clone()
+            },
+
+            uTexture: { value: woodTexture },
+            uUseTexture: { value: 0.0 },
+            uEnvMap: { value: roomCubemap },
+            uUseEnvMap: { value: 0.0 },
+            uShadowMap: { value: shadowTarget.depthTexture },
+            uShadowEnabled: { value: 1.0 },
+            uShadowBias: { value: shadowSettings.bias },
+            uShadowMatrix: { value: shadowMatrix },
+
+            uDiffuseColor: {
+                value: new THREE.Color(0xffffff)
+            },
+
+            uCameraPosition: {
+                value: new THREE.Vector3()
+            },
+
+            uDirLightDirection: {
+                value: directionalLight.position.clone().normalize()
+            },
+
+            uDirLightColor: {
+                value: new THREE.Color(0xffffff)
+            },
+
+            uPointLightPosition: {
+                value: pointLight.position.clone()
+            },
+
+            uPointLightColor: {
+                value: new THREE.Color(0xffb76b)
+            },
+
+            uAmbientStrength: { value: 0.4 },
+            uSpecularStrength: { value: 0.8 },
+            uShininess: { value: 32 },
+
+            uAmbientEnabled: { value: 1.0 },
+            uDiffuseEnabled: { value: 1.0 },
+            uSpecularEnabled: { value: 1.0 }
+
+        },
+
+        vertexShader: phongVertexShader,
+        fragmentShader: phongFragmentShader
+
+    });
+
+    phongMaterials.push(material);
+
+    return material;
+}
+
+// ======================================
+// Phong / Shadow 控制面板
+// ======================================
+// 未选中物体时编辑全部材质；选中某个物体后，面板只编辑这个物体的材质。
+
+let targetMaterial = null;
+
+function editTargets() {
+    return targetMaterial ? [targetMaterial] : phongMaterials;
+}
+
+function writeUniform(uniform, value) {
+
+    editTargets().forEach(material => {
+
+        const current = material.uniforms[uniform].value;
+
+        if (value && value.isColor && current && current.isColor) {
+            current.copy(value);
+        } else {
+            material.uniforms[uniform].value = value;
+        }
+
+    });
+}
+
+function bindRange(id, uniform) {
+
+    const element = document.getElementById(id);
+
+    element.addEventListener('input', () => {
+        writeUniform(uniform, Number(element.value));
+    });
+}
+
+function bindColor(id, uniform) {
+
+    const element = document.getElementById(id);
+
+    element.addEventListener('input', () => {
+        writeUniform(uniform, new THREE.Color(element.value));
+    });
+}
+
+function bindToggle(id, uniform) {
+
+    const element = document.getElementById(id);
+
+    element.addEventListener('change', () => {
+        writeUniform(uniform, element.checked ? 1.0 : 0.0);
+    });
+}
+
+bindRange('ambientStrength', 'uAmbientStrength');
+
+bindRange('specularStrength', 'uSpecularStrength');
+
+bindRange('shininess', 'uShininess');
+
+bindColor('diffuseColor', 'uDiffuseColor');
+
+bindToggle('ambientToggle', 'uAmbientEnabled');
+
+bindToggle('diffuseToggle', 'uDiffuseEnabled');
+
+bindToggle('specularToggle', 'uSpecularEnabled');
+
+// 选中物体时，把面板读数切换成该物体当前的材质参数
+function syncPanel(material) {
+
+    const u = material.uniforms;
+
+    document.getElementById('ambientToggle').checked = u.uAmbientEnabled.value > 0.5;
+    document.getElementById('diffuseToggle').checked = u.uDiffuseEnabled.value > 0.5;
+    document.getElementById('specularToggle').checked = u.uSpecularEnabled.value > 0.5;
+
+    document.getElementById('ambientStrength').value = u.uAmbientStrength.value;
+    document.getElementById('specularStrength').value = u.uSpecularStrength.value;
+    document.getElementById('shininess').value = u.uShininess.value;
+
+    document.getElementById('diffuseColor').value =
+        '#' + u.uDiffuseColor.value.getHexString();
+}
+
+// ---- Shadow Map 面板 ----
+
+const shadowSizeSelect = document.getElementById('shadowSize');
+
+shadowSizeSelect.addEventListener('change', () => {
+    setShadowMapSize(Number(shadowSizeSelect.value));
+});
+
+const shadowRangeInput = document.getElementById('shadowRange');
+const shadowRangeValue = document.getElementById('shadowRangeVal');
+
+shadowRangeInput.addEventListener('input', () => {
+
+    const value = Number(shadowRangeInput.value);
+
+    shadowRangeValue.textContent = value;
+    setShadowRange(value);
+});
+
+const shadowBiasInput = document.getElementById('shadowBias');
+const shadowBiasValue = document.getElementById('shadowBiasVal');
+
+shadowBiasInput.addEventListener('input', () => {
+
+    const value = Number(shadowBiasInput.value);
+
+    shadowSettings.bias = value;
+    shadowBiasValue.textContent = value.toFixed(4);
+
+    phongMaterials.forEach(material => {
+        material.uniforms.uShadowBias.value = value;
+    });
+});
+
+const shadowToggleInput = document.getElementById('shadowToggle');
+
+shadowToggleInput.addEventListener('change', () => {
+
+    const value = shadowToggleInput.checked ? 1.0 : 0.0;
+
+    phongMaterials.forEach(material => {
+        material.uniforms.uShadowEnabled.value = value;
+    });
+});
+
+// ======================================
+// 6. 材质
+// ======================================
+
+const floorMaterial = new THREE.MeshStandardMaterial({
+    color: 0x987b61,
+    roughness: 0.8
+});
+
+const wallMaterial = new THREE.MeshStandardMaterial({
+    color: 0xe8dfd0,
+    roughness: 0.9
+});
+
+const woodMaterial = new THREE.MeshStandardMaterial({
+    color: 0x805638,
+    roughness: 0.65
+});
+
+const sofaMaterial = new THREE.MeshStandardMaterial({
+    color: 0x718b91,
+    roughness: 0.9
+});
+
+const metalMaterial = new THREE.MeshStandardMaterial({
+    color: 0xc9cbd1,
+    metalness: 0.85,
+    roughness: 0.18
+});
+
+// ======================================
+// 7. 房间地板
+// ======================================
+
+const floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(12, 12),
+    floorMaterial
+);
+
+floor.rotation.x = -Math.PI / 2;
+floor.position.y = 0;
+floor.receiveShadow = true;
+floor.name = '地面';
+
+scene.add(floor);
+
+// ======================================
+// 8. 房间墙壁
+// ======================================
+
+// 后墙
+const backWall = new THREE.Mesh(
+    new THREE.BoxGeometry(12, 6, 0.2),
+    wallMaterial
+);
+
+backWall.position.set(0, 3, -6);
+backWall.receiveShadow = true;
+backWall.name = '后墙';
+
+scene.add(backWall);
+
+// 左墙
+const leftWall = new THREE.Mesh(
+    new THREE.BoxGeometry(0.2, 6, 12),
+    wallMaterial
+);
+
+leftWall.position.set(-6, 3, 0);
+leftWall.receiveShadow = true;
+leftWall.name = '左墙';
+
+scene.add(leftWall);
+
+// ======================================
+// 9. 创建桌子
+// ======================================
+
+const table = new THREE.Group();
+
+// 桌面
+const tableTop = new THREE.Mesh(
+    new THREE.BoxGeometry(3, 0.2, 1.8),
+    woodMaterial
+);
+
+tableTop.position.y = 1.5;
+tableTop.castShadow = true;
+tableTop.receiveShadow = true;
+tableTop.name = '桌面';
+
+table.add(tableTop);
+
+// 桌腿
+for (let x of [-1.3, 1.3]) {
+    for (let z of [-0.7, 0.7]) {
+
+        const leg = new THREE.Mesh(
+            new THREE.BoxGeometry(0.15, 1.5, 0.15),
+            woodMaterial
+        );
+
+        leg.position.set(x, 0.75, z);
+        leg.castShadow = true;
+        leg.name = '桌腿';
+
+        table.add(leg);
+    }
+}
+
+scene.add(table);
+
+// ======================================
+// 10. 创建沙发
+// ======================================
+
+const sofa = new THREE.Group();
+
+// 沙发底座
+const sofaBase = new THREE.Mesh(
+    new THREE.BoxGeometry(3, 0.6, 1.2),
+    sofaMaterial
+);
+
+sofaBase.position.y = 0.55;
+sofaBase.castShadow = true;
+sofaBase.name = '沙发底座';
+
+sofa.add(sofaBase);
+
+// 沙发靠背
+const sofaBack = new THREE.Mesh(
+    new THREE.BoxGeometry(3, 1.1, 0.25),
+    sofaMaterial
+);
+
+sofaBack.position.set(0, 1.2, -0.5);
+sofaBack.castShadow = true;
+sofaBack.name = '沙发靠背';
+
+sofa.add(sofaBack);
+
+// 沙发扶手
+for (let x of [-1.4, 1.4]) {
+
+    const arm = new THREE.Mesh(
+        new THREE.BoxGeometry(0.25, 0.8, 1.2),
+        sofaMaterial
+    );
+
+    arm.position.set(x, 0.9, 0);
+    arm.castShadow = true;
+    arm.name = '沙发扶手';
+
+    sofa.add(arm);
+}
+
+sofa.position.set(0, 0, -3.8);
+
+scene.add(sofa);
+
+// ======================================
+// 11. 创建装饰球体
+// ======================================
+
+const sphere = new THREE.Mesh(
+    new THREE.SphereGeometry(0.65, 48, 48),
+    metalMaterial
+);
+
+sphere.position.set(0, 2.05, 0);
+
+sphere.castShadow = true;
+sphere.name = '金属球';
+
+scene.add(sphere);
+
+// ======================================
+// 12. 创建装饰立方体
+// ======================================
+
+const cube = new THREE.Mesh(
+    new THREE.BoxGeometry(0.9, 0.9, 0.9),
+    new THREE.MeshStandardMaterial({
+        color: 0xc28b65,
+        roughness: 0.4
+    })
+);
+
+cube.position.set(1.1, 2.05, 0);
+
+cube.castShadow = true;
+cube.name = '装饰方块';
+
+scene.add(cube);
+
+// ======================================
+// 13. 创建植物
+// ======================================
+
+const plant = new THREE.Group();
+
+// 花盆
+const pot = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.4, 0.3, 0.7, 24),
+    new THREE.MeshStandardMaterial({
+        color: 0xb76f4b
+    })
+);
+
+pot.position.y = 0.35;
+pot.castShadow = true;
+pot.name = '花盆';
+
+plant.add(pot);
+
+// 植物叶片
+for (let i = 0; i < 7; i++) {
+
+    const leaf = new THREE.Mesh(
+        new THREE.SphereGeometry(0.28, 16, 16),
+        new THREE.MeshStandardMaterial({
+            color: 0x497b50
+        })
+    );
+
+    const angle = i * Math.PI * 2 / 7;
+
+    leaf.position.set(
+        Math.cos(angle) * 0.25,
+        1 + Math.random() * 0.4,
+        Math.sin(angle) * 0.25
+    );
+
+    leaf.scale.set(0.7, 1.5, 0.6);
+    leaf.name = '叶片';
+
+    plant.add(leaf);
+}
+
+plant.position.set(-3.5, 0, -3);
+
+scene.add(plant);
+
+// ======================================
+// 14. 创建台灯
+// ======================================
+
+const lamp = new THREE.Group();
+
+const lampBase = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.35, 0.4, 0.15, 24),
+    metalMaterial
+);
+
+lampBase.position.y = 0.08;
+lampBase.name = '灯座';
+lamp.add(lampBase);
+
+const lampStem = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.06, 0.06, 1.2, 16),
+    metalMaterial
+);
+
+lampStem.position.y = 0.75;
+lampStem.name = '灯杆';
+lamp.add(lampStem);
+
+const lampShade = new THREE.Mesh(
+    new THREE.ConeGeometry(0.55, 0.65, 24, 1, true),
+    new THREE.MeshStandardMaterial({
+        color: 0xf0c98c,
+        side: THREE.DoubleSide
+    })
+);
+
+lampShade.position.y = 1.55;
+lampShade.name = '灯罩';
+lamp.add(lampShade);
+
+lamp.position.set(2.8,0,-3);
+
+scene.add(lamp);
+
+// ======================================
+// 将所有物体转换为自定义 Phong 材质
+// ======================================
+
+scene.traverse((object) => {
+
+    if (object.isMesh) {
+
+        const oldMaterial = object.material;
+
+        const color = oldMaterial.color
+            ? oldMaterial.color.clone()
+            : new THREE.Color(0xffffff);
+
+        object.material = createPhongMaterial(color);
+
+    }
+
+});
+
+// 只给桌面启用普通纹理贴图；桌腿等其他物体继续使用原材质颜色。
+tableTop.material.uniforms.uTexture.value = woodTexture;
+tableTop.material.uniforms.uUseTexture.value = 1.0;
+
+// Enable Cubemap environment reflection on the metallic sphere only.
+sphere.material.uniforms.uEnvMap.value = roomCubemap;
+sphere.material.uniforms.uUseEnvMap.value = 1.0;
+
+// ======================================
+// 15. Picking：物体拾取、高亮与材质切换
+// ======================================
+
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+
+let selectedObject = null;
+let selectionBox = null;
+let pointerDownPosition = null;
+
+
+// 选中物体，并显示黄色边框
+function selectObject(object) {
+
+    // 删除上一次的高亮边框
+    if (selectionBox) {
+        scene.remove(selectionBox);
+        selectionBox.geometry.dispose();
+        selectionBox.material.dispose();
+        selectionBox = null;
+    }
+
+    selectedObject = object;
+
+    const label = object
+        ? (object.name || "场景物体")
+        : "未选择";
+
+    // 面板跟随选中物体：选中后只编辑这个物体的材质，取消选中则回到全部物体
+    targetMaterial = object && object.material && object.material.uniforms
+        ? object.material
+        : null;
+
+    if (targetMaterial) {
+        syncPanel(targetMaterial);
+    }
+
+    document.getElementById("selectedObject").textContent =
+        `当前选中：${label}`;
+
+    document.getElementById("editTarget").textContent = targetMaterial
+        ? `编辑对象：${label}`
+        : "编辑对象：全部物体";
+
+    // 为选中的物体创建黄色边框
+    if (object) {
+        selectionBox = new THREE.BoxHelper(
+            object,
+            0xffd166
+        );
+
+        selectionBox.material.depthTest = false;
+        selectionBox.material.transparent = true;
+        selectionBox.material.opacity = 1.0;
+        selectionBox.renderOrder = 999;
+
+        scene.add(selectionBox);
+    }
+}
+
+
+// 记录鼠标按下位置
+canvas.addEventListener("pointerdown", event => {
+
+    pointerDownPosition = {
+        x: event.clientX,
+        y: event.clientY
+    };
+
+});
+
+
+// 鼠标松开时进行拾取
+canvas.addEventListener("pointerup", event => {
+
+    if (!pointerDownPosition) return;
+
+    const dx = event.clientX - pointerDownPosition.x;
+    const dy = event.clientY - pointerDownPosition.y;
+
+    pointerDownPosition = null;
+
+    // 如果是拖动场景，就不执行拾取
+    if (Math.hypot(dx, dy) > 5) return;
+
+    const rect = canvas.getBoundingClientRect();
+
+    pointer.x =
+        ((event.clientX - rect.left) / rect.width) * 2 - 1;
+
+    pointer.y =
+        -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+    raycaster.setFromCamera(pointer, camera);
+
+    const intersections = raycaster.intersectObjects(
+        scene.children.filter(child => child !== selectionBox),
+        true
+    );
+
+    const hit = intersections.find(item =>
+        item.object.isMesh && item.object.material
+    );
+
+    selectObject(hit ? hit.object : null);
+
+});
+
+
+// 修改当前选中物体的颜色
+function changeSelectedMaterialColor(hexColor) {
+
+    if (!selectedObject || !selectedObject.material) {
+        return;
+    }
+
+    const material = selectedObject.material;
+
+    const newColor = new THREE.Color(hexColor);
+
+    // 自定义 Phong ShaderMaterial
+    if (material.uniforms && material.uniforms.uColor) {
+
+        material.uniforms.uColor.value.copy(newColor);
+
+    }
+    // 普通材质
+    else if (material.color) {
+
+        material.color.copy(newColor);
+
+    }
+
+}
+
+
+// 暖色材质按钮
+document.getElementById("warmMaterial")
+    .addEventListener("click", () => {
+
+        changeSelectedMaterialColor("#e6a15a");
+
+    });
+
+
+// 冷色材质按钮
+document.getElementById("coolMaterial")
+    .addEventListener("click", () => {
+
+        changeSelectedMaterialColor("#6fa8dc");
+
+    });
+
+
+// ======================================
+// Picking 功能结束
+// ======================================
+// ======================================
+// 16. 渲染循环
+// ======================================
+
+
+function animate() {
+
+    requestAnimationFrame(animate);
+
+    controls.update();
+    if (selectionBox) {
+    selectionBox.update();
+}
+
+    // Pass 1: render scene depth from the light camera into the FBO.
+    updateShadowMap();
+
+    phongMaterials.forEach(material => {
+
+        material.uniforms.uCameraPosition.value
+            .copy(camera.position);
+
+    });
+
+    renderer.render(scene, camera);
+}
+
+
+animate();
+
+// ======================================
+// 17. 窗口大小变化
+// ======================================
+
+window.addEventListener('resize', () => {
+
+    camera.aspect = window.innerWidth / window.innerHeight;
+
+    camera.updateProjectionMatrix();
+
+    renderer.setSize(
+        window.innerWidth,
+        window.innerHeight
+    );
+});
+
+</script>
+
+</body>
+</html>
